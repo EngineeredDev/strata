@@ -1,6 +1,6 @@
 {
   "name": "strata",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Stacked GitHub pull requests from plain git branches, without force-pushes: the strata skill, and a hook that stops pushes of stack branches behind strata's back",
   "author": {
     "name": "EngineeredDev"
