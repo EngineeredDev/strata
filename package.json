@@ -22,7 +22,10 @@
     "tsc": "tsc --noEmit",
     "test": "vitest run",
     "ci": "npm run tsc && npm run lint && npm run fmt:check && npm test",
-    "version": "node -e \"const fs = require('node:fs'), f = 'plugin/.claude-plugin/plugin.json', p = JSON.parse(fs.readFileSync(f, 'utf8')); p.version = process.env.npm_package_version; fs.writeFileSync(f, JSON.stringify(p, null, 2) + '\\n')\" && oxfmt --write plugin/.claude-plugin/plugin.json && git add plugin/.claude-plugin/plugin.json"
+    "release": "npm version -m \"Release %s\"",
+    "preversion": "scripts/preversion.sh",
+    "version": "node -e \"const fs = require('node:fs'), f = 'plugin/.claude-plugin/plugin.json', p = JSON.parse(fs.readFileSync(f, 'utf8')); p.version = process.env.npm_package_version; fs.writeFileSync(f, JSON.stringify(p, null, 2) + '\\n')\" && oxfmt --write plugin/.claude-plugin/plugin.json && git add plugin/.claude-plugin/plugin.json",
+    "postversion": "git push origin main --follow-tags && echo \"Release started: https://github.com/EngineeredDev/strata/actions/workflows/release.yml\""
   },
   "devDependencies": {
     "@bomb.sh/tab": "^0.0.23",

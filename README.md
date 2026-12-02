@@ -250,9 +250,10 @@ Node 24 runs the TypeScript source directly. Tests run against [`test/fake_githu
 ### Releasing
 
 ```sh
-npm version 0.2.0 -m "Release %s"   # set the version (and the plugin's), commit, and tag v0.2.0
-git push origin main --follow-tags
+npm run release minor   # or patch, major, or a version like 0.3.0
 ```
+
+It refuses unless you're on `main`, with a clean tree that matches `origin/main`, and `npm run ci` passes. Then it sets the version in `package.json` and the plugin's `plugin.json`, commits, tags `vX.Y.Z`, and pushes both.
 
 The tag triggers the [release workflow](.github/workflows/release.yml): it runs CI, compiles and smoke-tests a binary on each platform (Linux and macOS on x64 and arm64, Windows on x64), publishes them with a `SHA256SUMS` file as a GitHub release, and updates the formula in [`EngineeredDev/homebrew-tap`](https://github.com/EngineeredDev/homebrew-tap). The install script fetches the latest release unless `STRATA_VERSION` names another. Claude Code plugin users get the new skill and hook when they update the marketplace, since the plugin's version changes with each release.
 
