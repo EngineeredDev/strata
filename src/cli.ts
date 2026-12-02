@@ -17,6 +17,7 @@ import {
 import pkg from "../package.json" with { type: "json" }
 
 import { diff } from "./commands/diff.ts"
+import { guardHook } from "./commands/guard.ts"
 import { importGhStack } from "./commands/import.ts"
 import { merge } from "./commands/merge.ts"
 import { checkout, move, type Direction } from "./commands/navigate.ts"
@@ -42,6 +43,8 @@ export interface Deps {
   stdout?: (text: string) => void
   stderr?: (text: string) => void
   sleep?: Ctx["sleep"]
+  /** What `strata guard` reads, instead of the process's stdin */
+  stdin?: string
 }
 
 /** The commands that show a Clack intro and outro in a terminal */
@@ -485,6 +488,25 @@ export async function main(argv: string[], deps: Deps = {}): Promise<number> {
     })
 
   program
+    .command("guard", { hidden: true })
+    .description(
+      "The Claude Code plugin's PreToolUse hook: deny Bash commands that push a stack's branches behind strata's back",
+    )
+    .action(async () => {
+      const reason = await guardHook(deps.stdin ?? (await readStdin()), cwd, deps.env)
+      if (reason === null) return
+      stdout(
+        JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: "PreToolUse",
+            permissionDecision: "deny",
+            permissionDecisionReason: reason,
+          },
+        }),
+      )
+    })
+
+  program
     .command("import")
     .description("Take over the current branch's gh stack")
     .action(async () => {
@@ -557,6 +579,14 @@ export async function main(argv: string[], deps: Deps = {}): Promise<number> {
     }
     return error.code === "usage" ? 2 : 1
   }
+}
+
+/** Everything on stdin, or nothing when it is a terminal */
+async function readStdin(): Promise<string> {
+  if (process.stdin.isTTY) return ""
+  const chunks: Buffer[] = []
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer)
+  return Buffer.concat(chunks).toString("utf8")
 }
 
 /** Run a command attached to the terminal, so a pager works, and wait */

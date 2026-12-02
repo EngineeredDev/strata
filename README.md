@@ -103,6 +103,14 @@ The script downloads the latest release binary for your platform, verifies its S
 | `STRATA_INSTALL_DIR` | install somewhere other than `~/.local/bin` |
 | `STRATA_NO_ST=1`     | don't create the `st` symlink               |
 
+With [Homebrew](https://brew.sh), on macOS or Linux:
+
+```sh
+brew install engineereddev/tap/strata
+```
+
+Homebrew's own `st` formula owns that name, so the formula installs only `strata`; add `alias st=strata` to your shell profile for the short name. It installs shell completions too.
+
 On Windows, download `strata-windows-x64.exe` from the [releases page](https://github.com/EngineeredDev/strata/releases).
 
 The binary runs without Node or Bun. It needs `git` and a GitHub token: `strata` uses `gh auth token` when the [GitHub CLI](https://cli.github.com/) is logged in, otherwise `git config strata.token`.
@@ -115,10 +123,20 @@ Without Bun, run `npm run build && npm install --global .` to install the bundle
 
 ### For AI agents
 
-`strata` ships an [agent skill](skills/strata/SKILL.md) that teaches coding agents (Claude Code, Codex, Cursor, and others) to drive it: always pass `--json`, commit to the branch that owns a change, and recover when a command refuses. Install the binary, then the skill:
+`strata` ships an [agent skill](plugin/skills/strata/SKILL.md) that teaches coding agents to drive it: always pass `--json`, commit to the branch that owns a change, and recover when a command refuses. Install the binary first (above), then pick one:
+
+**Claude Code plugin.** The skill, plus a hook that stops Claude from pushing a stack's branches behind strata's back: it denies `git push` to a stack branch and `gh stack push`, `submit`, and `sync` on a strata stack, and tells Claude to run `strata push` or `strata submit` instead. In Claude Code:
+
+```
+/plugin marketplace add EngineeredDev/strata
+/plugin install strata@strata
+```
+
+Or from a shell: `claude plugin marketplace add EngineeredDev/strata && claude plugin install strata@strata`. The hook runs `strata guard` and lets every command through when `strata` isn't installed.
+
+**Any agent** (Claude Code, Codex, Cursor, and others), the skill alone:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/EngineeredDev/strata/main/install.sh | sh
 npx skills add EngineeredDev/strata -g -y
 ```
 
@@ -232,8 +250,10 @@ Node 24 runs the TypeScript source directly. Tests run against [`test/fake_githu
 ### Releasing
 
 ```sh
-npm version 0.2.0 -m "Release %s"   # set the version, commit, and tag v0.2.0
+npm version 0.2.0 -m "Release %s"   # set the version (and the plugin's), commit, and tag v0.2.0
 git push origin main --follow-tags
 ```
 
-The tag triggers the [release workflow](.github/workflows/release.yml): it runs CI, compiles and smoke-tests a binary on each platform (Linux and macOS on x64 and arm64, Windows on x64), and publishes them with a `SHA256SUMS` file as a GitHub release. The install script fetches the latest release unless `STRATA_VERSION` names another.
+The tag triggers the [release workflow](.github/workflows/release.yml): it runs CI, compiles and smoke-tests a binary on each platform (Linux and macOS on x64 and arm64, Windows on x64), publishes them with a `SHA256SUMS` file as a GitHub release, and updates the formula in [`EngineeredDev/homebrew-tap`](https://github.com/EngineeredDev/homebrew-tap). The install script fetches the latest release unless `STRATA_VERSION` names another. Claude Code plugin users get the new skill and hook when they update the marketplace, since the plugin's version changes with each release.
+
+The Homebrew step pushes to the tap with a deploy key, stored in this repository's `HOMEBREW_TAP_DEPLOY_KEY` secret; without it, the release still publishes and the step warns.

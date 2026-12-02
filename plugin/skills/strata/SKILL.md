@@ -17,7 +17,8 @@ the trunk.
 
 1. Run `strata --version`. If it is missing, install it:
    `curl -fsSL https://raw.githubusercontent.com/EngineeredDev/strata/main/install.sh | sh`
-   (it installs to `~/.local/bin`).
+   (it installs to `~/.local/bin`), or `brew install engineereddev/tap/strata`
+   if the user uses Homebrew.
 2. strata needs a GitHub token: it runs `gh auth token`, or reads
    `git config strata.token`. If a command fails with `config`, ask the user
    to run `gh auth login`.
@@ -53,7 +54,10 @@ Without a person to ask, defaults apply, so:
 
 Never push a stack branch yourself (`git push`), and never run
 `gh stack push`, `submit`, or `sync` on a stack strata manages: they
-force-push over strata's updates.
+force-push over strata's updates. With the strata Claude Code plugin, a hook
+(`strata guard`) denies those commands; when it does, run `strata push` or
+`strata submit` instead, and don't try to get around it. If the user wants
+the push anyway, ask them to run it.
 
 ## Branch placement
 

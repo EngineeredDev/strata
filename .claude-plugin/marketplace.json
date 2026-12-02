@@ -1,0 +1,13 @@
+{
+  "name": "strata",
+  "description": "strata: stacked GitHub pull requests from plain git branches, without force-pushes",
+  "owner": { "name": "EngineeredDev" },
+  "plugins": [
+    {
+      "name": "strata",
+      "source": "./plugin",
+      "description": "The strata skill, and a hook that stops pushes of stack branches behind strata's back",
+      "category": "development"
+    }
+  ]
+}
