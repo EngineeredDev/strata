@@ -1,44 +1,43 @@
 # strata
 
-`strata` manages stacked GitHub pull requests from plain git branches, and never force-pushes.
+`strata` manages stacked GitHub pull requests from plain git branches and never force-pushes.
 
-You rebase your branches locally as much as you like. When you submit, `strata` adds new commits to each pull request's branch instead of replacing them, so reviewers see exactly what changed since they last looked, and their comments stay attached.
+Rebase your local branches freely. When you submit, `strata` appends new commits to each pull request branch instead of rewriting it, so reviewers see only what changed since their last look and inline comments stay attached.
 
-It is a fork of [`jjack`](https://github.com/david-crespo/jjack), which does the same for [jj](https://jj-vcs.github.io/jj/) users. `strata` swaps jj for git branches and adds a full command line for building and moving around stacks. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution.
+`strata` is a fork of [`jjack`](https://github.com/david-crespo/jjack), which does the same for [jj](https://jj-vcs.github.io/jj/). It replaces jj with git branches and adds commands for building and navigating stacks. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution.
 
 ## Quick start
 
 ```sh
-npm install
-npm run install-local        # compile bin/strata with Bun, link it into ~/.local/bin as strata and st
+curl -fsSL https://raw.githubusercontent.com/EngineeredDev/strata/main/install.sh | sh
 
-strata init auth-middleware     # start a stack with a new branch
+strata init auth-middleware     # start a stack on a new branch
 git commit -am "Add auth middleware"
-strata add -Am "Add API routes" # next branch, on top, named add-api-routes, committed
-strata submit                   # open the pull requests and register a GitHub stack
-strata                          # see the stack, with reviews and checks
+strata add -Am "Add API routes" # stack branch add-api-routes on top and commit all changes
+strata submit                   # open PRs and register the stack on GitHub
+strata                          # view the stack, reviews, and checks
 ```
 
 After review feedback on a lower branch:
 
 ```sh
-strata down                     # go to the branch that needs the fix
-git commit --amend           # or a new commit
-strata rebase --upstack         # move the branches above onto it
-strata push                     # each PR gets new commits, not a force-push
+strata down                     # switch to the branch that needs changes
+git commit --amend              # amend, or add a new commit
+strata rebase --upstack         # rebase the branches above onto it
+strata push                     # push incremental commits to each PR (no force-push)
 ```
 
 When the bottom pull requests are approved:
 
 ```sh
-strata merge                    # merge them on GitHub, all at once, then sync
+strata merge                    # merge them atomically on GitHub, then sync
 ```
 
-`strata sync` does the same after a merge in GitHub's web UI: it deletes the merged branches, moves the rest onto main, and submits.
+If you merge in GitHub's web UI instead, run `strata sync` to delete the merged branches, rebase the rest onto trunk, and update their PRs.
 
 ## Why no force-pushes
 
-Say you have a stack of three pull requests, A, B, and C, and the bottom one has three commits:
+Say you have a stack of three pull requests (`A`, `B`, and `C`), and `A` has three commits:
 
 ```mermaid
 %%{init: {"gitGraph": {"mainBranchName": "A", "rotateCommitLabel": false}}}%%
@@ -52,7 +51,7 @@ gitGraph
   commit id: "C1"
 ```
 
-You amend A2 locally, and run `strata rebase`:
+You amend `A2` locally and run `strata rebase`:
 
 ```mermaid
 %%{init: {"gitGraph": {"mainBranchName": "A", "rotateCommitLabel": false}}}%%
@@ -66,7 +65,7 @@ gitGraph
   commit id: "C1"
 ```
 
-To git, everything from A2' on is new, so pushing the branches as they are means force-pushing all three, and GitHub can't show reviewers what changed. `strata submit` pushes this instead:
+To git, everything from `A2'` onward is new. Pushing these branches directly would force-push all three PRs and break GitHub's incremental diff. `strata submit` pushes this instead:
 
 ```mermaid
 %%{init: {"gitGraph": {"mainBranchName": "A", "rotateCommitLabel": false}}}%%
@@ -86,57 +85,90 @@ gitGraph
   merge B id: "MC"
 ```
 
-`U` is an ordinary commit on top of A's branch with your edit. `MB` merges it into B, and `MC` merges that into C. Every commit already on GitHub stays, so each pull request shows the update as new commits. Your local branches stay clean: the pull request branches are a projection of them, built with `git merge-tree` and `git commit-tree`, and every push is a fast-forward.
+`U` is an ordinary commit on `A` with your edit. `MB` merges `A` into `B`, and `MC` merges `B` into `C`. Every commit already on GitHub stays in place, so each PR shows the update as new commits. Your local branches stay linear: `strata` builds the PR branches on the side with `git merge-tree` and `git commit-tree`, and every push is a fast-forward.
 
 ## Installing
 
-`npm run install-local` compiles a standalone executable with [Bun](https://bun.sh) (`bun build --compile`) to `bin/strata`, and symlinks it as `~/.local/bin/strata` and as the short form `~/.local/bin/st`. The executable needs neither Node nor Bun to run. After pulling changes, run `npm run compile` again; the symlink picks up the new build.
+On macOS or Linux:
 
-Without Bun, `npm run build && npm install --global .` installs the bundled `dist/strata.js`, which needs Node 24.
+```sh
+curl -fsSL https://raw.githubusercontent.com/EngineeredDev/strata/main/install.sh | sh
+```
+
+The script downloads the latest release binary for your platform, verifies its SHA-256, and installs it to `~/.local/bin/strata` with a short-name symlink at `~/.local/bin/st` (skipped if another `st` is already on your `PATH`). Run it again to upgrade. Environment variables:
+
+| Variable             | Effect                                      |
+| -------------------- | ------------------------------------------- |
+| `STRATA_VERSION`     | install a specific release, like `v0.2.0`   |
+| `STRATA_INSTALL_DIR` | install somewhere other than `~/.local/bin` |
+| `STRATA_NO_ST=1`     | don't create the `st` symlink               |
+
+On Windows, download `strata-windows-x64.exe` from the [releases page](https://github.com/EngineeredDev/strata/releases).
+
+The binary runs without Node or Bun. It needs `git` and a GitHub token: `strata` uses `gh auth token` when the [GitHub CLI](https://cli.github.com/) is logged in, otherwise `git config strata.token`.
+
+### From source
+
+`npm install && npm run install-local` compiles a standalone binary to `bin/strata` with [Bun](https://bun.sh) and symlinks it to `~/.local/bin/strata` and `~/.local/bin/st`. After pulling updates, run `npm run compile` to rebuild it in place.
+
+Without Bun, run `npm run build && npm install --global .` to install the bundled `dist/strata.js` (requires Node 24+).
+
+### For AI agents
+
+`strata` ships an [agent skill](skills/strata/SKILL.md) that teaches coding agents (Claude Code, Codex, Cursor, and others) to drive it: always pass `--json`, commit to the branch that owns a change, and recover when a command refuses. Install the binary, then the skill:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/EngineeredDev/strata/main/install.sh | sh
+npx skills add EngineeredDev/strata -g -y
+```
+
+Or paste this to your agent:
+
+> Install strata, a CLI for stacked GitHub pull requests. Run `curl -fsSL https://raw.githubusercontent.com/EngineeredDev/strata/main/install.sh | sh`, then `npx skills add EngineeredDev/strata -g -y`, then check that `strata --version` works. If `~/.local/bin` is not on my PATH, tell me what to add to my shell profile.
 
 ## Commands
 
-Run `strata <command> --help` for every flag. In a terminal, `strata` asks before it pushes and prompts for anything it needs; pass `-y` to take every default, and `--json` for one JSON document on stdout.
+Run `strata <command> --help` for all options. In an interactive terminal, `strata` confirms before pushing and prompts for missing inputs; pass `-y` to accept all defaults, or `--json` for JSON output on stdout.
 
-The commands are named like [`gh stack`](https://github.com/github/gh-stack)'s, so the same habits work. [Coming from gh stack](#coming-from-gh-stack) lists where they act differently.
+Command names match [`gh stack`](https://github.com/github/gh-stack) where possible. See [Coming from gh stack](#coming-from-gh-stack) for behavioral differences.
 
-**Seeing the stack**
+**Viewing**
 
-| Command                  | What it does                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `strata` / `strata view` | Show the current stack, top first: each branch's PR, review, checks, and what changed since the last submit. A name is green when its PR is approved and its checks pass, red when checks fail or changes are requested. `-a` shows every stack, `-l` skips GitHub. `--list` (or `-s`) draws one straight column instead of a tree, and `--tree` the tree (default: `strata.view`). Also `strata ls`. |
-| `strata diff [branch]`   | Show what changed in a branch since the last submit, without the changes that came from below. This is what reviewers will see as new. `--commits` compares commit by commit (`git range-diff`), `--stat` lists files.                                                                                                                                                                                |
-| `strata open [branch]`   | Open the branch's pull request in the browser.                                                                                                                                                                                                                                                                                                                                                        |
+| Command                  | Description                                                                                                                                                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `strata` / `strata view` | Show the current stack (top first) with each PR's review status, checks, and unsubmitted changes. Branch names turn green when approved with passing checks, or red when checks fail or changes are requested. Flags: `-a` (all stacks), `-l` (offline), `--list` / `-s` or `--tree` (layout). Alias: `strata ls`. |
+| `strata diff [branch]`   | Show changes on a branch since its last submit, excluding changes from lower branches—matching what reviewers will see. Pass `--commits` for `git range-diff`, or `--stat` for changed files only.                                                                                                                 |
+| `strata open [branch]`   | Open a branch's PR in your browser (defaults to the current branch).                                                                                                                                                                                                                                               |
 
 **Building a stack**
 
-| Command                     | What it does                                                                                                                                                                                                                      |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `strata init [branches...]` | Start a stack: from the current branch, from a new branch at HEAD (`strata init new-name`), or from existing branches, bottom first. `-b`/`--base` sets the target branch.                                                        |
-| `strata add [branch]`       | Create a branch at HEAD on top of the stack and check it out. `-m "message"` commits the staged changes to it, `-A` stages every change first and `-u` the tracked files'; without a name, the branch is named after the message. |
-| `strata remove [branch]`    | Take a branch out of the stack. Its commits then count as part of the branch above.                                                                                                                                               |
-| `strata unstack [stack]`    | Unstack the stack on GitHub and stop tracking it here. Branches and pull requests stay. `--local` leaves the GitHub stack; a number unstacks that GitHub stack. Also `strata delete`.                                             |
-| `strata import`             | Take over the current branch's [`gh stack`](https://github.com/github/gh-stack).                                                                                                                                                  |
+| Command                     | Description                                                                                                                                                                                                      |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `strata init [branches...]` | Start a stack from the current branch, a new branch at `HEAD` (`strata init new-name`), or existing branches listed bottom-first. `-b` / `--base` sets the trunk branch.                                         |
+| `strata add [branch]`       | Create and check out a new branch at `HEAD` on top of the stack. Pass `-m "msg"` to commit staged changes (deriving the branch name if omitted), plus `-A` (all changes) or `-u` (tracked files) to stage.       |
+| `strata remove [branch]`    | Remove a branch from stack tracking while keeping the branch and its PR. Its commits become part of the branch above. Alias: `strata rm`.                                                                        |
+| `strata unstack [stack]`    | Unregister the stack on GitHub and stop tracking it locally, keeping all branches and PRs. Pass a stack number to target a specific GitHub stack, or `--local` to keep the GitHub stack. Alias: `strata delete`. |
+| `strata import`             | Import the current branch's [`gh stack`](https://github.com/github/gh-stack) into `strata`.                                                                                                                      |
 
-**Moving around**
+**Navigating**
 
-| Command                           | What it does                                                                                                                                                                                                                                                                        |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `strata up [n]` / `down [n]`      | Check out the branch `n` above or below (default 1), stopping at the top or bottom.                                                                                                                                                                                                 |
-| `strata top` / `bottom` / `trunk` | Check out the top or bottom branch, or the stack's main branch.                                                                                                                                                                                                                     |
-| `strata checkout [target]`        | Check out a branch, a pull request (`12`, `#12`, or its URL), or a GitHub stack's top (its number). A stack no local stack has is pulled down from GitHub and tracked. Without a target, pick a branch from a list: type words to narrow it. Also `strata co`, and `strata switch`. |
+| Command                           | Description                                                                                                                                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `strata up [n]` / `down [n]`      | Move `n` branches up or down the stack (default: `1`), stopping at the top or bottom.                                                                                                                                                      |
+| `strata top` / `bottom` / `trunk` | Check out the stack's top branch, bottom branch, or trunk.                                                                                                                                                                                 |
+| `strata checkout [target]`        | Check out a branch, a PR (`12`, `#12`, or URL), or the top of a GitHub stack (by number). Untracked stacks are fetched from GitHub automatically. With no target, opens a filterable branch picker. Aliases: `strata co`, `strata switch`. |
 
-**Updating**
+**Updating and merging**
 
-| Command                            | What it does                                                                                                                                                                                                                                                                                                          |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `strata rebase [branch]`           | Move each branch onto the one below it, after a lower branch changed. `--upstack` moves only the branch and those above it, `--downstack` only those up to it. `--trunk` also moves the bottom onto the newest main. `--continue` and `--abort` finish or stop one that stopped on a conflict. Also `strata restack`. |
-| `strata submit`                    | Open or update every pull request in the stack, and register them as a GitHub stack. `--dry-run`, `--draft` / `--no-draft`, `--open` (new PRs ready for review, and drafts taken out of draft), `--auto` (titles from the commits, no questions), `-m` for the update commit's message.                               |
-| `strata push`                      | `strata submit` for the pull requests that exist: it opens none.                                                                                                                                                                                                                                                      |
-| `strata sync`                      | After pull requests merge on GitHub: delete their branches, move the rest onto main, fast-forward local main, and submit (`--no-submit` skips that).                                                                                                                                                                  |
-| `strata merge [target]`            | Merge the stack's pull requests on GitHub, bottom first, all or none: up to the one you pick, a pull request and those below it, or a GitHub stack's number. `--squash`, `--merge`, `--rebase`, or `--merge-method`. Then it syncs (`--no-sync` skips that).                                                          |
-| `strata continue` / `strata abort` | Finish or stop a `rebase` or `sync` that stopped on a conflict.                                                                                                                                                                                                                                                       |
-| `strata complete <shell>`          | Print a completion script for zsh, bash, fish, or PowerShell.                                                                                                                                                                                                                                                         |
+| Command                            | Description                                                                                                                                                                                                                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `strata rebase [branch]`           | Rebase each branch onto the one below it. Scope with `--upstack` (from branch up) or `--downstack` (up to branch). Pass `--trunk` to also rebase onto the latest trunk, or `--continue` / `--abort` on a conflict. Aliases: `strata restack`, `strata rs`.               |
+| `strata submit`                    | Open or update every PR in the stack and register the stack on GitHub. Flags: `--dry-run`, `--draft` / `--no-draft`, `--open` (mark ready for review), `--auto` (use commit titles without prompting), `-m <msg>` (update commit message). Alias: `strata s`.            |
+| `strata push`                      | Update existing PRs in the stack without opening new ones.                                                                                                                                                                                                               |
+| `strata sync`                      | Clean up after PRs merge on GitHub: delete merged branches, fast-forward local trunk, rebase remaining branches onto trunk, and submit updates (`--no-submit` to skip).                                                                                                  |
+| `strata merge [target]`            | Atomically merge stack PRs on GitHub from the bottom up, then sync (`--no-sync` to skip). Pass a PR to merge up through it, a stack number to merge the whole stack, or omit `target` to pick interactively. Flags: `--squash`, `--merge`, `--rebase`, `--merge-method`. |
+| `strata continue` / `strata abort` | Resume or cancel a `rebase` or `sync` paused on a conflict.                                                                                                                                                                                                              |
+| `strata complete <shell>`          | Print a completion script for zsh, bash, fish, or PowerShell.                                                                                                                                                                                                            |
 
 ### Completions
 
@@ -147,47 +179,47 @@ printf 'source ~/.strata-completion.zsh\ncompdef _strata st\n' >> ~/.zshrc
 
 ## Coming from gh stack
 
-`gh stack push`, `submit`, and `sync` force-push your local branches over their pull requests. `strata import` reads the current gh stack, records its branches and pull requests, and then offers to run `gh stack unstack --local`, so gh stack stops touching those branches. The stack stays registered on GitHub. To pick up a stack you don't have locally, `strata checkout <pr>` pulls it down from GitHub.
+`gh stack` (`push`, `submit`, `sync`) force-pushes local branches onto their PRs. To switch a local stack over, run `strata import`: it records the branches and PRs, keeps the GitHub stack intact, and offers to run `gh stack unstack --local` so `gh stack` stops managing them. To pull down a stack you don't have locally, run `strata checkout <pr>`.
 
-After that, use `strata` with the commands you know. Where they act differently:
+From there, the commands work the same, with a few intentional differences:
 
-| Command  | gh stack                                           | strata                                                                                                                                                       |
-| -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `rebase` | moves onto the newest trunk (`--no-trunk` to skip) | leaves trunk out (`--trunk` to include): without force-pushes, moving onto main adds a merge of main to every pull request                                   |
-| `sync`   | rebases, then force-pushes                         | moves onto main only when something merged (or GitHub moved the stack), then submits new commits; merged branches are always deleted (`--prune` is accepted) |
-| `submit` | one editor for every new pull request              | asks for each new title in turn (`--auto` takes them from the commits)                                                                                       |
-| `push`   | pushes branches, opening nothing                   | updates the pull requests that exist; a branch has no copy on GitHub until its pull request opens                                                            |
+| Command  | gh stack                                             | strata                                                                                                                                              |
+| -------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rebase` | Rebases onto the latest trunk (`--no-trunk` to skip) | Keeps the current trunk base unless `--trunk` is passed (without force-pushes, rebasing onto trunk adds a trunk merge commit to every open PR)      |
+| `sync`   | Rebases onto trunk, then force-pushes                | Rebases onto trunk only when PRs merged or GitHub updated the stack, then pushes new commits; always deletes merged branches (`--prune` is a no-op) |
+| `submit` | Opens one editor buffer for all new PRs              | Prompts for each new PR title in turn (`--auto` uses commit titles)                                                                                 |
+| `push`   | Pushes branches without opening PRs                  | Updates open PRs only; branches aren't pushed to GitHub until `submit` opens their PRs                                                              |
 
-`strata` has no `modify`, `link`, or `alias`. `strata submit` also takes over an open pull request whose branch has the same name as a stack branch, so a stack made with `strata init` on top of branches you already pushed works too.
+`strata` does not include `modify`, `link`, or `alias`. If you already pushed branches and opened PRs manually, `strata init` followed by `strata submit` adopts open PRs with matching branch names.
 
 ## How it works
 
-- A stack is a trunk and a list of local branches, bottom first. `strata` keeps them in `.git/strata/stacks.json`, shared by every worktree.
-- Each pull request's branch on GitHub has the same name as the local branch (with `-2` added if that name is taken). Don't push those branches yourself: `strata submit` builds what goes on them.
-- Each branch remembers the commit it was last rebased onto, so after you amend a lower branch, `rebase` moves only the branch's own commits.
-- Each branch also remembers the commit the last submit pushed, pinned under `refs/strata/pushed/` so garbage collection keeps it. `submit` uses it to tell your own edits from someone else's push: if someone else pushed to a pull request, `submit` stops instead of dropping their commits (`--discard-remote-changes` overrides). `strata` and `strata diff` use it to show what changed since the last submit.
-- `sync` only moves the stack onto main when something merged, or when GitHub already moved it (the stack's rebase button, or "Update branch"). Moving onto main means every pull request gets a merge of main on the next submit, so it doesn't do that just because main moved. Run `strata rebase --trunk` when you want it.
+- A stack is a trunk branch plus an ordered list of local branches (bottom first), stored in `.git/strata/stacks.json` and shared across worktrees.
+- Each PR branch on GitHub uses the local branch's name (with `-2`, `-3`, etc. appended if already taken). Don't `git push` PR branches directly—`strata submit` and `strata push` construct their commits.
+- Each branch records the commit it was last rebased onto, so after you amend a lower branch, `strata rebase` replays only each upper branch's own commits.
+- Each branch pins its last-submitted commit under `refs/strata/pushed/` so `git gc` preserves it. `strata` and `strata diff` compare against this ref to show unsubmitted changes, and `submit` uses it to detect commits pushed to the PR by others—stopping instead of overwriting them unless `--discard-remote-changes` is passed.
+- `strata sync` rebases onto trunk only when a PR merges or GitHub moves the stack (via "Update branch" or the stack rebase button). Because rebasing onto trunk adds a trunk merge commit to every open PR on the next submit, `sync` skips rebasing when trunk merely advances. Run `strata rebase --trunk` whenever you want to incorporate new trunk commits.
 
 ## Configuration
 
-Settings are git config keys:
+Settings are read from `git config`:
 
-| Key                 | Default                                              |
-| ------------------- | ---------------------------------------------------- |
-| `strata.repository` | from the remote's URL (`owner/repo`)                 |
-| `strata.remote`     | `origin`                                             |
-| `strata.trunk`      | the remote's HEAD branch, else `main`                |
-| `strata.draft`      | `false`: open new pull requests as drafts            |
-| `strata.token`      | the output of `gh auth token`                        |
-| `strata.apiUrl`     | `https://api.github.com`                             |
-| `strata.view`       | `tree`: how `strata` draws a stack, `tree` or `list` |
+| Key                 | Default                    | Description                                     |
+| ------------------- | -------------------------- | ----------------------------------------------- |
+| `strata.repository` | inferred from remote URL   | GitHub repository (`owner/repo`)                |
+| `strata.remote`     | `origin`                   | Git remote to fetch from and push to            |
+| `strata.trunk`      | remote `HEAD`, else `main` | Default base branch for new stacks              |
+| `strata.draft`      | `false`                    | Open new pull requests as drafts                |
+| `strata.token`      | `gh auth token` output     | GitHub API token                                |
+| `strata.apiUrl`     | `https://api.github.com`   | GitHub REST API base URL                        |
+| `strata.view`       | `tree`                     | Default `strata view` layout (`tree` or `list`) |
 
 ```sh
 git config --global strata.draft true
-git config --global strata.view list   # a straight list instead of a tree
+git config --global strata.view list   # flat column instead of a tree
 ```
 
-`--token`, `--repository`, and `--remote` override these for one run. Registering GitHub stacks needs stacked pull requests turned on for the repository; without them, the pull requests still target each other.
+Pass `--token`, `--repository`, or `--remote` to override these for a single run. Registering stacks on GitHub requires stacked pull requests to be enabled on the repository; if disabled, `strata` still chains each PR's base branch onto the branch below it.
 
 ## Development
 
@@ -195,4 +227,13 @@ git config --global strata.view list   # a straight list instead of a tree
 npm run ci   # typecheck, lint, format check, and tests
 ```
 
-Node 24 runs the TypeScript directly. The tests run against [`test/fake_github.ts`](test/fake_github.ts), an in-process fake of GitHub's REST and stacks APIs backed by a bare git repository, inherited from `jjack`.
+Node 24 runs the TypeScript source directly. Tests run against [`test/fake_github.ts`](test/fake_github.ts), an in-process fake of GitHub's REST and stacks APIs backed by a bare git repository (inherited from `jjack`).
+
+### Releasing
+
+```sh
+npm version 0.2.0 -m "Release %s"   # set the version, commit, and tag v0.2.0
+git push origin main --follow-tags
+```
+
+The tag triggers the [release workflow](.github/workflows/release.yml): it runs CI, compiles and smoke-tests a binary on each platform (Linux and macOS on x64 and arm64, Windows on x64), and publishes them with a `SHA256SUMS` file as a GitHub release. The install script fetches the latest release unless `STRATA_VERSION` names another.
